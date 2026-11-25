@@ -105,6 +105,37 @@ def prepare_prices(prices):
 
     return prices
 
+def calculate_returns(prices):
+    """
+    Calculate daily simple returns for each asset.
+    """
+
+    returns = prices.pct_change(fill_method=None)
+
+    # Remove first row because it has no previous price
+    returns = returns.dropna()
+
+    return returns
+
+def calculate_portfolio_returns(returns):
+    """
+    Calculate daily portfolio returns using fixed portfolio weights.
+    """
+
+    weights = {
+        "XIU.TO": 0.25,
+        "SPY": 0.25,
+        "EFA": 0.15,
+        "XBB.TO": 0.25,
+        "GLD": 0.10
+    }
+
+    portfolio_returns = returns.mul(weights).sum(axis=1)
+
+    return portfolio_returns
+
+
+
 
 if __name__ == "__main__":
 
@@ -126,3 +157,25 @@ if __name__ == "__main__":
 
     # Save processed data
     cad_prices.to_csv(DATA_DIR / "processed_cad_prices.csv")
+
+    # Calculate daily asset returns
+    returns = calculate_returns(cad_prices)
+
+    print("\nDaily asset returns:")
+    print(returns.head())
+
+    print("\nReturn dataset shape:")
+    print(returns.shape)
+
+    returns.to_csv(DATA_DIR / "daily_asset_returns.csv")
+
+        # Calculate daily portfolio returns
+    portfolio_returns = calculate_portfolio_returns(returns)
+
+    print("\nDaily portfolio returns:")
+    print(portfolio_returns.head())
+
+    print("\nPortfolio return summary:")
+    print(portfolio_returns.describe())
+
+    portfolio_returns.to_csv(DATA_DIR / "daily_portfolio_returns.csv")
