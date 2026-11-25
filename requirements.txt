@@ -1,0 +1,9 @@
+
+numpy
+pandas
+yfinance
+scipy
+matplotlib
+jupyter
+ipykernel
+pytest
