@@ -179,3 +179,17 @@ if __name__ == "__main__":
     print(portfolio_returns.describe())
 
     portfolio_returns.to_csv(DATA_DIR / "daily_portfolio_returns.csv")
+
+    from var_model.models import historical_var_es
+
+# Calculate 95% and 99% Historical VaR
+for confidence in [0.95, 0.99]:
+
+    results = historical_var_es(
+        portfolio_returns,
+        confidence
+    )
+
+    print(f"\nHistorical Simulation ({confidence:.0%})")
+    print(f"VaR: {results['VaR']:.4%}")
+    print(f"Expected Shortfall: {results['Expected Shortfall']:.4%}")
