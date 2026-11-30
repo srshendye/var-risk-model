@@ -1,5 +1,30 @@
 import pandas as pd
 
+def rolling_historical_var_es(portfolio_returns, window=500):
+
+    results = []
+
+    # Start once we have enough historical observations
+    for i in range(window, len(portfolio_returns)):
+
+        # Select the previous 500 daily returns
+        historical_window = portfolio_returns.iloc[i-window:i]
+
+        # Calculate 95% and 99% VaR and ES
+        var_95 = historical_var_es(historical_window, 0.95)
+        var_99 = historical_var_es(historical_window, 0.99)
+
+        # Store the estimates alongside the forecast date
+        results.append({
+            "Date": portfolio_returns.index[i],
+            "VaR_95": var_95["VaR"],
+            "ES_95": var_95["Expected Shortfall"],
+            "VaR_99": var_99["VaR"],
+            "ES_99": var_99["Expected Shortfall"]
+        })
+
+    return pd.DataFrame(results).set_index("Date")
+
 
 def historical_var_es(portfolio_returns, confidence_level):
     """

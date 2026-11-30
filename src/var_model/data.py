@@ -2,6 +2,10 @@ from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
+from var_model.models import rolling_historical_var_es
+from var_model.models import historical_var_es
+from var_model.visualizations import plot_rolling_risk
+from var_model.backtest import backtest_var, kupiec_test
 
 # Project configuration
 START_DATE = "2007-01-01"
@@ -47,7 +51,6 @@ def download_adjusted_prices(start_date=START_DATE):
         if history.empty:
             raise ValueError(f"No historical data found for {ticker}")
 
-        print(history)
 
         # Keep adjusted closing prices
         close_prices = history["Close"].rename(ticker)
@@ -180,7 +183,7 @@ if __name__ == "__main__":
 
     portfolio_returns.to_csv(DATA_DIR / "daily_portfolio_returns.csv")
 
-    from var_model.models import historical_var_es
+
 
 # Calculate 95% and 99% Historical VaR
 for confidence in [0.95, 0.99]:
@@ -193,3 +196,79 @@ for confidence in [0.95, 0.99]:
     print(f"\nHistorical Simulation ({confidence:.0%})")
     print(f"VaR: {results['VaR']:.4%}")
     print(f"Expected Shortfall: {results['Expected Shortfall']:.4%}")
+
+
+print("Portfolio return count:", len(portfolio_returns))
+print("Rolling window:", 500)
+
+# Calculate rolling Historical Simulation VaR and ES
+rolling_results = rolling_historical_var_es(
+    portfolio_returns,
+    window=500
+)
+
+print("\nRolling Historical Simulation Results:")
+print(rolling_results.head())
+
+print("\nRolling results shape:")
+print(rolling_results.shape)
+
+print("\nSummary statistics:")
+print(rolling_results.describe())
+
+# Save results
+rolling_results.to_csv(DATA_DIR / "rolling_historical_var.csv")
+
+
+# Backtest rolling VaR forecasts
+backtest_results = backtest_var(
+    portfolio_returns,
+    rolling_results
+)
+
+# Run Kupiec Proportion of Failures test
+
+kupiec_95 = kupiec_test(
+    backtest_results,
+    confidence_level=0.95,
+    breach_column="Breach_95"
+)
+
+kupiec_99 = kupiec_test(
+    backtest_results,
+    confidence_level=0.99,
+    breach_column="Breach_99"
+)
+
+print("\nKupiec Test Results:")
+print("\n95% VaR:")
+print(kupiec_95)
+
+print("\n99% VaR:")
+print(kupiec_99)
+
+print("\nBacktesting Results:")
+print(backtest_results.head())
+
+print("\nTotal observations:")
+print(len(backtest_results))
+
+print("\n95% VaR breaches:")
+print(backtest_results["Breach_95"].sum())
+
+print("\n99% VaR breaches:")
+print(backtest_results["Breach_99"].sum())
+
+# Calculate breach frequencies
+print("\n95% VaR breach frequency:")
+print(f"{backtest_results['Breach_95'].mean():.2%}")
+
+print("\n99% VaR breach frequency:")
+print(f"{backtest_results['Breach_99'].mean():.2%}")
+
+# Save results
+backtest_results.to_csv(
+    DATA_DIR / "backtest_results.csv"
+)
+
+plot_rolling_risk(rolling_results)
