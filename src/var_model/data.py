@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
-from var_model.models import rolling_historical_var_es
-from var_model.models import historical_var_es
+from var_model.models import rolling_historical_var_es, rolling_parametric_var_es
+from var_model.models import historical_var_es, parametric_var_es
 from var_model.visualizations import plot_rolling_risk
 from var_model.backtest import backtest_var, kupiec_test
 
@@ -271,4 +271,67 @@ backtest_results.to_csv(
     DATA_DIR / "backtest_results.csv"
 )
 
+# Parametric VaR and ES
+
+parametric_95 = parametric_var_es(
+    portfolio_returns,
+    confidence_level=0.95
+)
+
+parametric_99 = parametric_var_es(
+    portfolio_returns,
+    confidence_level=0.99
+)
+
+print("\nParametric VaR Results:")
+
+print("\n95% Confidence Level:")
+print(parametric_95)
+
+print("\n99% Confidence Level:")
+print(parametric_99)
+
+# Calculate rolling Parametric VaR and ES
+
+parametric_rolling_results = rolling_parametric_var_es(
+    portfolio_returns,
+    window=500
+)
+
+print("\nRolling Parametric VaR Summary:")
+print(parametric_rolling_results.describe())
+
+parametric_rolling_results.to_csv(
+    DATA_DIR / "rolling_parametric_var.csv"
+)
+
+# Backtest Parametric VaR
+
+parametric_backtest_results = backtest_var(
+    portfolio_returns,
+    parametric_rolling_results, 
+    portfolio_value=1_000_000
+)
+
+# Run Kupiec tests
+
+parametric_kupiec_95 = kupiec_test(
+    parametric_backtest_results,
+    confidence_level=0.95,
+    breach_column="Breach_95"
+)
+
+parametric_kupiec_99 = kupiec_test(
+    parametric_backtest_results,
+    confidence_level=0.99,
+    breach_column="Breach_99"
+)
+
+print("\nParametric Kupiec Test Results:")
+
+print("\n95% VaR:")
+print(parametric_kupiec_95)
+
+print("\n99% VaR:")
+print(parametric_kupiec_99)
 plot_rolling_risk(rolling_results)

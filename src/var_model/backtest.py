@@ -4,13 +4,7 @@ import math
 from scipy.stats import chi2
 
 
-def backtest_var(portfolio_returns, rolling_results):
-    """
-    Compare historical VaR forecasts against actual portfolio returns.
-
-    A breach occurs when the actual portfolio loss exceeds
-    the predicted VaR threshold.
-    """
+def backtest_var(portfolio_returns, rolling_results, portfolio_value=1):
 
     # Combine actual returns with their corresponding VaR forecasts
     backtest = rolling_results.join(
@@ -18,8 +12,10 @@ def backtest_var(portfolio_returns, rolling_results):
         how="inner"
     )
 
-    # Convert returns into positive losses
-    backtest["Actual_Loss"] = -backtest["Actual_Return"]
+    # Convert actual returns into positive dollar losses
+    backtest["Actual_Loss"] = (
+        -backtest["Actual_Return"] * portfolio_value
+    )
 
     # Identify 95% VaR breaches
     backtest["Breach_95"] = (
@@ -32,7 +28,6 @@ def backtest_var(portfolio_returns, rolling_results):
     )
 
     return backtest
-
 
 def kupiec_test(backtest_results, confidence_level, breach_column):
     """
