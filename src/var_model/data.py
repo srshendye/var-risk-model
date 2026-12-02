@@ -2,8 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
-from var_model.models import rolling_historical_var_es, rolling_parametric_var_es
-from var_model.models import historical_var_es, parametric_var_es
+from var_model.models import rolling_historical_var_es, rolling_parametric_var_es, monte_carlo_var_es,historical_var_es, parametric_var_es, rolling_monte_carlo_var_es
 from var_model.visualizations import plot_rolling_risk
 from var_model.backtest import backtest_var, kupiec_test
 
@@ -334,4 +333,67 @@ print(parametric_kupiec_95)
 
 print("\n99% VaR:")
 print(parametric_kupiec_99)
-plot_rolling_risk(rolling_results)
+
+
+# Monte Carlo VaR and ES
+print("\nMonte Carlo VaR and ES:")
+
+for confidence_level in [0.95, 0.99]:
+    results = monte_carlo_var_es(
+        portfolio_returns,
+        confidence_level
+    )
+
+    print(f"\nConfidence Level: {confidence_level:.0%}")
+    print(f"VaR: ${results['VaR']:,.2f}")
+    print(f"Expected Shortfall: ${results['Expected Shortfall']:,.2f}")
+
+# Rolling Monte Carlo VaR and ES
+monte_carlo_rolling_results = rolling_monte_carlo_var_es(
+    portfolio_returns,
+    window=500,
+    simulations=10_000
+)
+
+print("\nRolling Monte Carlo VaR and ES:")
+print(monte_carlo_rolling_results.describe())
+
+monte_carlo_rolling_results.to_csv(
+    DATA_DIR / "rolling_monte_carlo_var.csv"
+)
+
+# Monte Carlo backtesting
+monte_carlo_backtest_results = backtest_var(
+    portfolio_returns,
+    monte_carlo_rolling_results,
+    portfolio_value=1_000_000
+)
+
+print("\nMonte Carlo Backtesting:")
+print(
+    "95% VaR breaches:",
+    monte_carlo_backtest_results["Breach_95"].sum()
+)
+print(
+    "99% VaR breaches:",
+    monte_carlo_backtest_results["Breach_99"].sum()
+)
+
+# Kupiec tests
+monte_carlo_kupiec_95 = kupiec_test(
+    monte_carlo_backtest_results,
+    0.95,
+    "Breach_95"
+)
+
+monte_carlo_kupiec_99 = kupiec_test(
+    monte_carlo_backtest_results,
+    0.99,
+    "Breach_99"
+)
+
+print("\nMonte Carlo Kupiec Test:")
+print(monte_carlo_kupiec_95)
+print(monte_carlo_kupiec_99)
+
+#plot_rolling_risk(rolling_results)

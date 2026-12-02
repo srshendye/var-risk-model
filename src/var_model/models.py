@@ -1,5 +1,114 @@
 import pandas as pd
 from scipy.stats import norm 
+import numpy as np
+
+
+
+def rolling_monte_carlo_var_es(
+    portfolio_returns,
+    window=500,
+    simulations=10_000,
+    portfolio_value=1_000_000,
+    seed=42
+):
+    """
+    Calculate rolling Monte Carlo VaR and Expected Shortfall
+    using a historical volatility estimation window.
+    """
+
+    results = []
+
+    # Create a random number generator
+    rng = np.random.default_rng(seed)
+
+    # Start once we have enough historical observations
+    for i in range(window, len(portfolio_returns)):
+
+        # Select the previous 500 daily returns
+        historical_window = portfolio_returns.iloc[i-window:i]
+
+        # Estimate volatility from the historical window
+        sigma = historical_window.std()
+
+        # Assume zero expected return
+        mu = 0
+
+        # Generate simulated daily portfolio returns
+        simulated_returns = rng.normal(
+            loc=mu,
+            scale=sigma,
+            size=simulations
+        )
+
+        # Convert returns into dollar losses
+        simulated_losses = -simulated_returns * portfolio_value
+
+        # Calculate 95% and 99% VaR
+        var_95 = np.quantile(simulated_losses, 0.95)
+        var_99 = np.quantile(simulated_losses, 0.99)
+
+        # Calculate Expected Shortfall
+        es_95 = simulated_losses[
+            simulated_losses >= var_95
+        ].mean()
+
+        es_99 = simulated_losses[
+            simulated_losses >= var_99
+        ].mean()
+
+        results.append({
+            "Date": portfolio_returns.index[i],
+            "VaR_95": var_95,
+            "ES_95": es_95,
+            "VaR_99": var_99,
+            "ES_99": es_99
+        })
+
+    return pd.DataFrame(results).set_index("Date")
+
+def monte_carlo_var_es(
+    portfolio_returns,
+    confidence_level,
+    simulations=100_000,
+    portfolio_value=1_000_000,
+    seed=42
+):
+    """
+    Calculate Monte Carlo VaR and Expected Shortfall
+    using simulated normally distributed portfolio returns.
+    """
+
+    # Estimate historical daily volatility
+    sigma = portfolio_returns.std()
+
+    # Assume zero expected daily return
+    mu = 0
+
+    # Create a random number generator
+    rng = np.random.default_rng(seed)
+
+    # Generate simulated daily portfolio returns
+    simulated_returns = rng.normal(
+        loc=mu,
+        scale=sigma,
+        size=simulations
+    )
+
+    # Convert simulated returns into dollar losses
+    simulated_losses = -simulated_returns * portfolio_value
+
+    # Calculate VaR at the selected confidence level
+    var = np.quantile(simulated_losses, confidence_level)
+
+    # Calculate Expected Shortfall
+    tail_losses = simulated_losses[simulated_losses >= var]
+    expected_shortfall = tail_losses.mean()
+
+    return {
+        "VaR": var,
+        "Expected Shortfall": expected_shortfall
+    }
+
 
 def parametric_var_es(portfolio_returns, confidence_level, portfolio_value=1_000_000):
     """
