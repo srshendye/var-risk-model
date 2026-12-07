@@ -1,78 +1,101 @@
-### Initial Historical Simulation Results
+# Portfolio Value-at-Risk Model
 
-The Historical Simulation model was initially estimated using 4,903 daily portfolio return observations spanning January 2007 onward. The portfolio consists of five ETFs with a total initial allocation of $1 million CAD.
+A Python project comparing three approaches to estimating one-day portfolio risk: Historical Simulation, Parametric (Variance-Covariance), and Monte Carlo simulation. The models estimate Value-at-Risk (VaR) and Expected Shortfall (ES) at the 95% and 99% confidence levels, with rolling estimates and backtesting.
 
-| Metric | 95% Confidence | 99% Confidence |
-|---|---:|---:|
-| Daily VaR | 1.0869% | 1.9763% |
-| Daily Expected Shortfall | 1.7201% | 2.9694% |
-| VaR (CAD) | $10,869 | $19,763 |
-| ES (CAD) | $17,201 | $29,694 |
+## Portfolio
 
-The 99% VaR is higher than the 95% VaR, reflecting the more extreme loss threshold associated with a higher confidence level. Expected Shortfall exceeds VaR at both confidence levels, indicating that losses beyond the VaR threshold can be materially larger.
+The analysis uses a hypothetical $1,000,000 CAD portfolio with the following ETF allocations:
 
-These full-history estimates provide an initial benchmark before implementing the 500-day rolling estimation window and conducting out-of-sample backtesting.
+| Asset | Weight |
+|---|---:|
+| XIU.TO | 25% |
+| SPY | 25% |
+| EFA | 15% |
+| XBB.TO | 25% |
+| GLD | 10% |
 
+USD-denominated assets are converted to CAD using the USD/CAD exchange rate. Daily portfolio returns are calculated using fixed portfolio weights.
 
+## Methodology
 
-### Historical Simulation Model: Backtesting Results
+- **Historical Simulation:** Estimates VaR and ES directly from the empirical distribution of historical portfolio returns.
+- **Parametric:** Assumes normally distributed daily portfolio returns, using historical volatility and a zero expected daily return.
+- **Monte Carlo:** Simulates possible daily portfolio returns from a normal distribution using historical volatility, then estimates VaR and ES from simulated losses.
 
-The Historical Simulation model was evaluated using the Kupiec Proportion of Failures test across 4,405 daily observations.
+Each model also uses a 500-trading-day rolling estimation window. Rolling forecasts are aligned with the following day's realized portfolio return to support out-of-sample backtesting. The full-history Monte Carlo model uses 100,000 simulations; the rolling version uses 10,000 simulations per window.
 
-At the 95% confidence level, the model recorded 218 VaR breaches, corresponding to an observed breach frequency of 4.95%, compared to the expected frequency of 5%. The Kupiec test produced a likelihood ratio statistic of 0.0243 and a p-value of 0.8762. Since the p-value exceeds the 5% significance threshold, the null hypothesis is not rejected. This suggests that the model's 95% VaR estimates are adequately calibrated in terms of unconditional breach frequency.
+The zero-mean assumption is a modelling choice for estimating short-horizon downside risk. It does not imply that the portfolio's actual expected return is zero. The current Monte Carlo implementation simulates portfolio-level returns rather than separately simulating each asset and their correlations.
 
-At the 99% confidence level, the model recorded 59 breaches, resulting in an observed frequency of 1.34%, compared to the expected frequency of 1%. The likelihood ratio statistic was 4.6323, with a p-value of 0.0314. Since the p-value is below the 5% significance threshold, the null hypothesis is rejected. This indicates that the model produces significantly more breaches than expected at the 99% confidence level, suggesting that it underestimates extreme portfolio risk.
+## Full-History Model Results
 
-Overall, the results indicate that Historical Simulation provides reasonable unconditional coverage at the 95% confidence level but exhibits limitations in estimating more extreme tail risk at the 99% level.
+Results below use the full available return sample and a portfolio value of $1 million CAD. Historical Simulation estimates are calculated as return percentages and converted to CAD for comparison.
 
+| Model | Confidence | VaR | Expected Shortfall |
+|---|---:|---:|---:|
+| Historical Simulation | 95% | $10,857 (1.0857%) | $17,201 (1.7201%) |
+| Historical Simulation | 99% | $19,750 (1.9750%) | $29,694 (2.9694%) |
+| Parametric | 95% | $12,355 | $15,493 |
+| Parametric | 99% | $17,473 | $20,018 |
+| Monte Carlo | 95% | $12,456 | $15,574 |
+| Monte Carlo | 99% | $17,602 | $20,186 |
 
-### Initial Parametric Model Results
+The Parametric and Monte Carlo estimates are close because both currently use a normal distribution, zero expected return, and historical volatility. Small differences in Monte Carlo estimates result from simulation sampling. Historical Simulation produces a larger 99% Expected Shortfall, reflecting the more severe losses present in the empirical historical tail.
 
-The Parametric model assumes daily portfolio returns follow a normal distribution with a mean of zero and volatility estimated from historical returns. Full-history estimates use the available portfolio return sample, with a portfolio value of $1 million CAD.
+## Rolling Backtesting Results
 
-| Metric | 95% Confidence | 99% Confidence |
-|---|---:|---:|
-| Daily VaR | 1.2359% | 1.7479% |
-| Daily Expected Shortfall | 1.5498% | 2.0025% |
-| VaR (CAD) | $12,359 | $17,479 |
-| ES (CAD) | $15,498 | $20,025 |
+Each model was evaluated over 4,410 rolling forecast observations using the Kupiec Proportion of Failures test. The test compares the observed frequency of VaR breaches with the expected frequency. A p-value below 0.05 indicates that the null hypothesis of correct unconditional coverage is rejected.
 
-The zero-mean assumption is used to avoid relying on an uncertain estimate of expected daily returns. Historical volatility is used to represent daily portfolio risk. The normal distribution provides a straightforward analytical approach, but may not fully capture extreme market movements or fat-tailed returns.
+| Model | Confidence | Breaches | Observed Frequency | Expected Frequency | p-value | Result |
+|---|---:|---:|---:|---:|---:|---|
+| Historical Simulation | 95% | 218 | 4.94% | 5.00% | 0.8626 | Not rejected |
+| Historical Simulation | 99% | 59 | 1.34% | 1.00% | 0.0320 | Rejected |
+| Parametric | 95% | 177 | 4.01% | 5.00% | 0.0019 | Rejected |
+| Parametric | 99% | 76 | 1.72% | 1.00% | 0.000012 | Rejected |
+| Monte Carlo | 95% | 178 | 4.04% | 5.00% | 0.0024 | Rejected |
+| Monte Carlo | 99% | 77 | 1.75% | 1.00% | 0.0000067 | Rejected |
 
-These full-history estimates provide an initial benchmark before applying the 500-day rolling estimation window and conducting out-of-sample backtesting.
+Historical Simulation's 95% VaR is the only model-confidence combination for which the Kupiec test does not reject the expected breach frequency. At 99%, all three models record more breaches than expected, indicating that they underestimate the frequency of extreme losses. The Parametric and Monte Carlo models also record fewer breaches than expected at 95%, suggesting conservative coverage at that level, although the Kupiec test rejects the expected frequency.
 
-### Parametric Model: Backtesting Results
+The Kupiec test evaluates unconditional breach frequency. It does not test whether breaches cluster over time or assess the size of losses beyond VaR.
 
-The Parametric model was evaluated using the Kupiec Proportion of Failures test across 4,406 daily observations.
+## Visualizations
 
-At the 95% confidence level, the model recorded 177 VaR breaches, corresponding to an observed breach frequency of 4.02%, compared to the expected frequency of 5%. The Kupiec test produced a likelihood ratio statistic of 9.5768 and a p-value of 0.0020. Since the p-value is below the 5% significance threshold, the null hypothesis is rejected. This indicates that the model records significantly fewer breaches than expected, suggesting its 95% VaR estimates are conservative in terms of unconditional breach frequency.
+The project generates rolling comparisons of VaR and Expected Shortfall across the three models, alongside actual portfolio losses and observed versus expected breach frequencies.
 
-At the 99% confidence level, the model recorded 76 breaches, resulting in an observed frequency of 1.72%, compared to the expected frequency of 1%. The likelihood ratio statistic was 19.2220, with a p-value of 0.0000116. Since the p-value is below the 5% significance threshold, the null hypothesis is rejected. This indicates that the model produces significantly more breaches than expected at the 99% confidence level, suggesting that it underestimates the frequency of extreme portfolio losses.
+## Project Structure
 
-Overall, the results indicate that the Parametric model does not achieve the expected unconditional coverage at either confidence level. It is relatively conservative at 95% but underestimates breach frequency at 99%.
+```text
+var-risk-model/
+├── data/
+├── src/
+│   └── var_model/
+│       ├── data.py
+│       ├── models.py
+│       ├── backtest.py
+│       └── visualizations.py
+├── tests/
+├── requirements.txt
+└── README.md
+```
 
-### Initial Monte Carlo Simulation Results
+## Running the Project
 
-The Monte Carlo model simulates 100,000 possible daily portfolio returns using a normal distribution with a zero expected return and historical portfolio volatility. The simulated returns are converted into CAD losses to estimate VaR and Expected Shortfall for the $1 million portfolio.
+Create and activate a virtual environment, then install dependencies:
 
-| Metric | 95% Confidence | 99% Confidence |
-|---|---:|---:|
-| Daily VaR | 1.2459% | 1.7606% |
-| Daily Expected Shortfall | 1.5578% | 2.0191% |
-| VaR (CAD) | $12,459 | $17,606 |
-| ES (CAD) | $15,578 | $20,191 |
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-The Monte Carlo model uses the same distributional assumptions as the Parametric model. As a result, the estimates are expected to be similar, with small differences arising from simulation sampling. A fixed random seed is used to ensure reproducibility.
+Run the analysis from the project root:
 
-A rolling version was also implemented using a 500-day estimation window and 10,000 simulations per window. This allows risk estimates to adjust as historical portfolio volatility changes over time.
+```bash
+PYTHONPATH=src python -m var_model.data
+```
 
-### Monte Carlo Model: Backtesting Results
+## Limitations
 
-The Monte Carlo model was evaluated using the Kupiec Proportion of Failures test across 4,407 daily observations.
+The Parametric and current Monte Carlo models assume normally distributed portfolio returns, which may not adequately represent fat tails or extreme market movements. The Monte Carlo model operates at the portfolio level and does not yet model individual asset returns, correlations, or changing portfolio weights. Backtesting currently focuses on the Kupiec unconditional coverage test; additional tests could assess breach independence and clustering.
 
-At the 95% confidence level, the model recorded 178 VaR breaches, corresponding to an observed breach frequency of 4.04%, compared to the expected frequency of 5%. The Kupiec test produced a likelihood ratio statistic of 9.1446 and a p-value of 0.0025. Since the p-value is below the 5% significance threshold, the null hypothesis is rejected. This indicates that the model records fewer breaches than expected, suggesting its 95% VaR estimates are conservative in terms of unconditional breach frequency.
-
-At the 99% confidence level, the model recorded 77 breaches, resulting in an observed frequency of 1.75%, compared to the expected frequency of 1%. The likelihood ratio statistic was 20.3252, with a p-value of 0.00000653. Since the p-value is below the 5% significance threshold, the null hypothesis is rejected. This indicates that the model produces more breaches than expected at the 99% confidence level, suggesting that it underestimates the frequency of extreme portfolio losses.
-
-Overall, the Monte Carlo results are consistent with the Parametric model. Both approaches show fewer breaches than expected at 95% confidence and more breaches than expected at 99% confidence. Since both models currently use the same normal distribution and volatility assumptions, Monte Carlo primarily provides a simulation-based estimate rather than a fundamentally different risk model.
-
+The project is intended as an educational exploration of market risk measurement and model comparison, rather than a production risk system.

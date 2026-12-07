@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 from var_model.models import rolling_historical_var_es, rolling_parametric_var_es, monte_carlo_var_es,historical_var_es, parametric_var_es, rolling_monte_carlo_var_es
-from var_model.visualizations import plot_rolling_risk
+from var_model.visualizations import plot_final_model_comparison
 from var_model.backtest import backtest_var, kupiec_test
 
 # Project configuration
@@ -396,4 +396,16 @@ print("\nMonte Carlo Kupiec Test:")
 print(monte_carlo_kupiec_95)
 print(monte_carlo_kupiec_99)
 
-#plot_rolling_risk(rolling_results)
+# Final model comparison visualizations
+
+comparison_results, breach_comparison = plot_final_model_comparison(
+    portfolio_returns=portfolio_returns,
+    historical_results=rolling_results,
+    parametric_results=parametric_rolling_results,
+    monte_carlo_results=monte_carlo_rolling_results,
+    portfolio_value=1_000_000,
+    save_dir=DATA_DIR / "visualizations"
+)
+
+print("\nBreach Frequency Comparison:")
+print(breach_comparison)
